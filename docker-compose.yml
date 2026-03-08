@@ -1,0 +1,73 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: autopost_postgres
+    environment:
+      POSTGRES_USER: autopost
+      POSTGRES_PASSWORD: autopost
+      POSTGRES_DB: autopost
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "55432:5432"   # porta externa segura (evita conflito no Windows)
+    restart: unless-stopped
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: autopost_n8n
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: autopost
+      DB_POSTGRESDB_USER: autopost
+      DB_POSTGRESDB_PASSWORD: autopost
+
+      N8N_HOST: n8n.local
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://n8n.local:5678
+
+      GENERIC_TIMEZONE: America/Sao_Paulo
+      TZ: America/Sao_Paulo
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  worker:
+    build: ./worker
+    container_name: autopost_worker
+    environment:
+      DATABASE_URL: postgresql://autopost:autopost@postgres:5432/autopost
+
+      # -------- META (Instagram / Facebook) --------
+      META_ACCESS_TOKEN: YOUR_LONG_LIVED_TOKEN
+      META_IG_USER_ID: YOUR_IG_USER_ID
+      META_PAGE_ID: YOUR_PAGE_ID
+
+      # -------- YOUTUBE --------
+      YT_CLIENT_ID: YOUR_GOOGLE_CLIENT_ID
+      YT_CLIENT_SECRET: YOUR_GOOGLE_CLIENT_SECRET
+      YT_REFRESH_TOKEN: YOUR_REFRESH_TOKEN
+      YT_CHANNEL_ID: YOUR_CHANNEL_ID
+
+      # -------- TIKTOK --------
+      TIKTOK_CLIENT_KEY: YOUR_CLIENT_KEY
+      TIKTOK_CLIENT_SECRET: YOUR_CLIENT_SECRET
+      TIKTOK_ACCESS_TOKEN: YOUR_ACCESS_TOKEN
+      TIKTOK_REFRESH_TOKEN: YOUR_REFRESH_TOKEN
+
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  n8n_data:
